@@ -1,35 +1,44 @@
-"""Balanced brackets checker.
+"""Balanced brackets checker: one verdict per input line."""
 
-Reads /input/cases.json (JSON array of strings), writes /output/result.json
-(JSON array of booleans, same order). Brackets are (), [], {}; all other
-characters are ignored. Empty string is balanced.
-"""
-import json
-import os
-
-PAIRS = {")": "(", "]": "[", "}": "{"}
-OPEN = set("([{")
+OPEN_TO_CLOSE = {40: 41, 91: 93, 123: 125}
+CLOSERS = frozenset((41, 93, 125))
 
 
-def is_balanced(s):
+def line_is_balanced(line):
     stack = []
-    for ch in s:
-        if ch in OPEN:
-            stack.append(ch)
-        elif ch in PAIRS:
-            if not stack or stack.pop() != PAIRS[ch]:
+    push = stack.append
+    pop = stack.pop
+    for byte in line:
+        expected = OPEN_TO_CLOSE.get(byte)
+        if expected is not None:
+            push(expected)
+        elif byte in CLOSERS:
+            if not stack or pop() != byte:
                 return False
     return not stack
 
 
-def main():
-    with open("/input/cases.json", encoding="utf-8") as f:
-        cases = json.load(f)
-    results = [is_balanced(s) for s in cases]
-    os.makedirs("/output", exist_ok=True)
-    with open("/output/result.json", "w", encoding="utf-8") as f:
-        json.dump(results, f)
+def solve():
+    import os
+
+    input_dir = os.environ.get("MAKEFUN_INPUT_DIR") or "/input"
+    output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+    names = [name for name in os.listdir(input_dir) if name.endswith(".in")]
+    names.sort()
+    source_name = names[0]
+    with open(os.path.join(input_dir, source_name), "rb") as handle:
+        data = handle.read()
+    lines = data.split(b"\n")
+    if lines and lines[-1] == b"":
+        lines.pop()
+    verdicts = [
+        b"true\n" if line_is_balanced(line) else b"false\n" for line in lines
+    ]
+    os.makedirs(output_dir, exist_ok=True)
+    target_name = source_name[:-3] + ".out"
+    with open(os.path.join(output_dir, target_name), "wb") as handle:
+        handle.writelines(verdicts)
 
 
 if __name__ == "__main__":
-    main()
+    solve()
